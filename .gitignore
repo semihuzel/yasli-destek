@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+instance/
+.pytest_cache/
+.pio/
+firmware/yasli_destek/gizli.h
+node_modules/
+.claude/

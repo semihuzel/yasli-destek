@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yaşlı Destek</title>
+<meta name="description" content="Olası düşmede önce kullanıcıya sorar, yanıt gelmezse yakınlarına haber verir.">
+<meta name="theme-color" content="#0f4c5c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/simge/192.png">
+<link rel="apple-touch-icon" href="/simge/192.png">
+<link rel="preload" href="/font/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<div id="uygulama"><p class="yukleniyor">Açılıyor…</p></div>
+<div id="alarm" role="alertdialog" aria-modal="true" aria-labelledby="alarm-baslik" hidden></div>
+<div id="haber" role="status" aria-live="polite"></div>
+<noscript>Bu uygulama için tarayıcınızda JavaScript açık olmalı.</noscript>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
