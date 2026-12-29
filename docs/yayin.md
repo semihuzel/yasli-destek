@@ -28,7 +28,8 @@ Güncelleme: `cd ~/yasli-destek && git pull`, ardından *Reload*.
 
 - Veritabanı ve bildirim anahtarı `~/veri` içindedir. `vapid.pem` silinirse yakınların bildirimleri yeniden açması gerekir.
 - Bu platformda arka plan iş parçacığı çalışmaz. Süresi dolan geri sayımlar gelen her istekte denetlenir. Kullanıcının cihazı geri sayım sırasında tamamen kapanırsa ve o an uygulamayı açan kimse yoksa bildirim, bir sonraki isteğe kadar gecikir. Kesintisiz çalışan bir sunucuda `ARKA_PLAN=1` bu boşluğu kapatır.
-- Ücretsiz hesap yalnızca izin listesindeki adreslere bağlanabilir. Yayından sonra "Test bildirimi gönder" ile deneyin; push engellenirse hata olay kaydında görünür.
+- **Ücretsiz site ayda bir yenilenmelidir.** Web sekmesindeki *Run until 1 month from today* düğmesine basılmazsa site kapanır.
+- Ücretsiz hesap yalnızca izin listesindeki adreslere bağlanabilir. Google, Mozilla, Apple ve Microsoft push servislerine erişim 30 Aralık 2026'da doğrulandı.
 
 ## Ortam değişkenleri
 

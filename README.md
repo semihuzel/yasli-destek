@@ -4,6 +4,8 @@ Olası düşmeyi algılayan, önce kullanıcıya soran, 20 saniye içinde yanıt
 
 > **Eğitim amaçlı prototiptir.** Düşmeyi kesin olarak saptamaz, tıbbi teşhis koymaz, 112'yi aramaz. Tek güvenlik önlemi olarak kullanılmamalıdır.
 
+**Canlı:** https://semihuzel.pythonanywhere.com
+
 Proje ekibi: Furkan Genç, Semih Uzel, Kerem Bayrak (Robotik ve Yapay Zekâ)
 
 ## Nasıl çalışır
