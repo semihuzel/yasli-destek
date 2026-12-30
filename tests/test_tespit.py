@@ -30,6 +30,14 @@ def test_gunluk_hareket_alarm_vermez(tur):
     assert oran(tur) == 0
 
 
+def test_orta_hassasiyet_yumusak_dusmeyi_daha_cok_yakalar():
+    from yaslidestek.db import AYARLAR, seviye_esikleri
+    ayar = {ad: v[0] for ad, v in AYARLAR.items()}
+    say = lambda tur, s: sum(tara(iz, **seviye_esikleri(ayar, s)) for t, _, iz in VERI if t == tur)
+    assert say("yavas_dusme", "dusuk") < say("yavas_dusme", "orta") <= say("yavas_dusme", "yuksek")
+    assert all(say(t, "orta") == 0 for t in ("ayakta", "yurume", "merdiven", "ziplama"))
+
+
 def test_10_hz_veri_ile_cokmez():
     for *_, iz in VERI:
         tara(iz[::5])

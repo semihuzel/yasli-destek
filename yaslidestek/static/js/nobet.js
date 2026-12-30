@@ -17,6 +17,7 @@ let kilit = null;
 let olaylar = depo.al('olaylar', []);
 let esitleniyor = false;
 let konum = null;
+let olcum = null; // ölçüm sırasında ham örnekler; bu sırada alarm verilmez
 
 const kaydet = () => depo.yaz('olaylar', olaylar.map(({ sunucu, ...o }) => o));
 export const aktif = () => olaylar.find((o) => o.asama !== 'iptal') ?? null;
@@ -108,8 +109,9 @@ function hareket(e) {
   if (!a || a.x === null) return;
   const t = performance.now();
   const [x, y, z] = [a.x, a.y, a.z].map((v) => v / 9.80665);
-  if (!durum.sensor) { durum.sensor = true; degisti(); }
   sonOrnek = t;
+  if (olcum) { olcum.push([Math.round(t), x, y, z]); return; }
+  if (!durum.sensor) { durum.sensor = true; degisti(); }
   if (t - sonIz >= 100) {
     const o = iz.at(-1);
     if (o && Math.hypot(x - o[0], y - o[1], z - o[2]) > 0.06) durum.sonHareket = Date.now();
@@ -120,11 +122,33 @@ function hareket(e) {
   if (tespit.ekle(t, x, y, z)) olayBaslat('olasi_dusme');
 }
 
-export async function izlemeyiBaslat() {
+async function sensorIzni() {
   if (!('DeviceMotionEvent' in window)) { durum.sensor = false; throw new Error('Bu cihazda hareket sensörü yok. Yardım düğmesi yine çalışır.'); }
   if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') {
     throw new Error('Hareket izni verilmedi. Düşmeyi algılamak için izin verin.');
   }
+}
+
+export const OLCUM_SN = 12;
+/** Alarm vermeden ham hareket kaydı alır; sonucu ölçüm ekranı yorumlar. */
+export async function olcumYap(basladi) {
+  await sensorIzni();
+  await telefonuKaydet().catch(() => {});
+  await durumGonder();
+  olcum = [];
+  if (!durum.izliyor) addEventListener('devicemotion', hareket);
+  basladi();
+  await new Promise((r) => setTimeout(r, OLCUM_SN * 1000));
+  const kayit = olcum;
+  olcum = null;
+  if (!durum.izliyor) removeEventListener('devicemotion', hareket);
+  else { tespit = new Tespit(durum.esikler); durum.sonHareket = Date.now(); }
+  if (kayit.length < 20) throw new Error('Sensörden veri gelmedi. Ekran açık kalmalı; tarayıcının hareket sensörü iznini kontrol edin.');
+  return kayit;
+}
+
+export async function izlemeyiBaslat() {
+  await sensorIzni();
   tespit = new Tespit(durum.esikler);
   durum.izliyor = true;
   durum.sensor = null;
@@ -157,12 +181,13 @@ async function telefonuKaydet() {
   depo.yaz('cihaz', (await api('POST', '/cihazlar', { cihaz_turu: 'telefon', seri_no: seri })).cihaz_id);
 }
 
-async function durumGonder() {
+export async function durumGonder() {
   const cihaz = depo.al('cihaz');
   if (!cihaz) return;
   try {
     const y = await api('POST', '/cihaz/durum', { cihaz_id: cihaz, pil: durum.pil, sensor_tamam: !!durum.sensor, izliyor: durum.izliyor && !!durum.sensor });
     durum.esikler = y.esikler;
+    durum.seviyeler = y.seviyeler;
     if (tespit) tespit.esik = y.esikler;
     depo.yaz('esikler', y.esikler);
     durum.cevrimici = true;

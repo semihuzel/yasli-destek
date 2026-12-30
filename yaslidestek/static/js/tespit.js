@@ -52,6 +52,30 @@ export class Tespit {
   }
 }
 
+/** Ölçüm kaydını inceler: en sert çarpmanın önü ve arkasındaki dört ölçü. */
+export function incele(iz) {
+  if (iz.length < 20) return null;
+  const g = iz.map(([, x, y, z]) => Math.hypot(x, y, z));
+  const k = g.indexOf(Math.max(...g));
+  const tk = iz[k][0];
+  const arasi = (a, b) => iz.map((o, i) => i).filter((i) => iz[i][0] >= tk + a && iz[i][0] < tk + b);
+  const ort = (l) => [1, 2, 3].map((e) => l.reduce((s, i) => s + iz[i][e], 0) / l.length);
+  const sonra = arasi(1000, 3000);
+  const sakin = arasi(-3000, -300).filter((i) => g[i] > 0.8 && g[i] < 1.2);
+  const o = { hiz: (iz.length - 1) * 1000 / (iz.at(-1)[0] - iz[0][0]), dip: Math.min(...arasi(-1000, 1).map((i) => g[i])), tepe: g[k],
+    tamam: iz.at(-1)[0] >= tk + 3000 && sonra.length >= 10, oynama: null, aci: null };
+  if (sonra.length) {
+    const m = sonra.reduce((s, i) => s + g[i], 0) / sonra.length;
+    o.oynama = Math.sqrt(sonra.reduce((s, i) => s + (g[i] - m) ** 2, 0) / sonra.length);
+    if (sakin.length) {
+      const [a, b] = [ort(sakin), ort(sonra)];
+      const c = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b));
+      o.aci = (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI;
+    }
+  }
+  return o;
+}
+
 /** Tatbikat için örnek düşme hareketi: ayakta durma, serbest düşme, çarpma, yatay hareketsizlik. */
 export function ornekDusme() {
   const iz = [];

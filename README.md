@@ -43,6 +43,7 @@ Telefon sensörleri yalnızca HTTPS üzerinde çalışır; telefonda denemek iç
 
 - **Telefon ekranı açık kalmalı.** Tarayıcı, ekran kapanınca sensörü durdurur. Sürekli izleme için ESP32 cihazı gerekir.
 - **Başarı oranı ölçülmedi.** `algoritma.degerlendir` sentetik veri kullanır ve gerçek hayattaki başarıyı göstermez. Tutunarak yavaş düşmelerin önemli kısmını kaçırır, cihazın yere düşmesini düşme sanabilir.
+- **Hassasiyet bir dengedir.** Ayarlar'daki düşük, orta (varsayılan) ve yüksek seçenekleri yumuşak düşmeleri yakalama ile yanlış alarm arasında seçim yapar. "Telefonumda ölçüm yap" gerçek telefonda hangi ölçütün yetersiz kaldığını gösterir ve kaydı CSV olarak indirir.
 - **Yapay zekâ modeli canlıda kullanılmıyor.** Lojistik regresyon yalnızca karşılaştırma içindir; gerçek etiketli veri toplanınca `python -m algoritma.degerlendir kayitlar/` ile eğitilip ölçülebilir.
 - **SMS yok.** Bildirim, uygulama içi ve web push ile gider. iPhone'da push için uygulama ana ekrana eklenmelidir.
 - **Donanım denenmedi.** Cihaz yazılımı derlendi, gerçek kart üzerinde henüz çalıştırılmadı.

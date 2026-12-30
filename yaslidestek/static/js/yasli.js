@@ -3,8 +3,8 @@ import { cikis } from './app.js';
 import { dinle, dinlemeyiBirak, konus, sesiAc, sesliYanitVar, sesSeviyesi, sirenBaslat, sirenDurdur } from './alarm.js';
 import { alan, anahtar, bildirimMetni, h, haber, is, kok, olayListesi, once, sor, TUR } from './dom.js';
 import { gizlilikGoster } from './gizlilik.js';
-import { aktif, durum, hemenGonder, izlemeyiBaslat, izlemeyiDurdur, nobetBaslat, olayBaslat, olayIptal } from './nobet.js';
-import { ornekDusme, Tespit } from './tespit.js';
+import { aktif, durum, durumGonder, hemenGonder, izlemeyiBaslat, izlemeyiDurdur, nobetBaslat, olayBaslat, olayIptal, olcumYap, OLCUM_SN } from './nobet.js';
+import { incele, ornekDusme, Tespit } from './tespit.js';
 
 let ben;
 let sayfa = 'ana';
@@ -171,6 +171,69 @@ async function tatbikatBitti() {
 }
 const testSonucu = (n) => (n ? `Test bildirimi ${n} yakınınıza gönderildi.` : 'Bağlı yakınınız yok, test bildirimi kimseye gitmedi.');
 
+// --- Algılama ölçümü ------------------------------------------------------
+const SEVIYE = { dusuk: 'Düşük: yalnızca sert düşmeler', orta: 'Orta: önerilen', yuksek: 'Yüksek: yumuşak düşmeler de' };
+async function hassasiyetSec(hassasiyet) {
+  await ayarKaydet({ hassasiyet });
+  await durumGonder();
+  haber('Hassasiyet kaydedildi.');
+}
+
+function olcumEkrani() {
+  const govde = h('div', { className: 'metin' });
+  const d = h('dialog', {}, h('h2', {}, 'Algılama ölçümü'), govde, h('button', { className: 'ikincil', onclick: () => d.close() }, 'Kapat'));
+  let sayac;
+  d.addEventListener('close', () => { clearInterval(sayac); d.remove(); });
+  const basla = is(async () => {
+    try {
+      const iz = await olcumYap(() => {
+        const bitis = Date.now() + OLCUM_SN * 1000;
+        const kalan = h('p', { className: 'kod' }, String(OLCUM_SN));
+        govde.replaceChildren(h('p', {}, 'Kayıt başladı. 2 saniye dik tutun, telefonu yastığın üstüne bırakın, süre bitene kadar dokunmayın.'), kalan);
+        sayac = setInterval(() => { kalan.textContent = String(Math.max(0, Math.ceil((bitis - Date.now()) / 1000))); }, 200);
+      });
+      navigator.vibrate?.(200);
+      if (d.open) sonuc(iz);
+    } catch (x) { ilk(); throw x; } finally { clearInterval(sayac); }
+  });
+  const ilk = () => govde.replaceChildren(
+    h('p', {}, 'Telefonu dik tutup yatağa ya da kalın bir yastığa bırakın. Kendiniz düşmeyi denemeyin.'),
+    h('p', {}, 'Ölçüm sırasında alarm çalmaz ve kimseye haber gitmez.'), h('button', { onclick: basla }, 'Ölçümü başlat'));
+  const sonuc = (iz) => {
+    const o = incele(iz);
+    const seviyeler = durum.seviyeler ?? {};
+    const algilar = (s) => { const t = new Tespit(seviyeler[s]); return iz.map((x) => t.ekle(...x)).some(Boolean); };
+    const e = seviyeler[ben.hassasiyet] ?? durum.esikler;
+    const yakalayan = Object.keys(SEVIYE).find((s) => seviyeler[s] && algilar(s));
+    const simdiki = seviyeler[ben.hassasiyet] ? algilar(ben.hassasiyet) : false;
+    const sayi = (n) => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+    const satir = (ad, deger, gereken, gecti) => h('li', {}, h('strong', {}, `${gecti ? 'Yeterli' : 'Yetersiz'}: ${ad}`), h('small', {}, `Ölçülen ${deger}, gereken ${gereken}`));
+    const indir = (tur) => {
+      const csv = ['t_ms,ivme_x,ivme_y,ivme_z', ...iz.map(([t, ...v]) => [t - iz[0][0], ...v.map((x) => x.toFixed(4))].join(','))].join('\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      h('a', { href: url, download: `${tur}_${depo.al('seri', 'telefon')}_${Date.now()}.csv` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    };
+    govde.replaceChildren(
+      h('p', { className: simdiki ? 'tamam' : 'bekliyor' }, simdiki ? 'Bu hareket şu anki ayarla algılanıyor.' : 'Bu hareket şu anki ayarla algılanmıyor.'),
+      !o.tamam ? h('p', {}, 'Telefon düştükten sonra 3 saniye kayıt alınamadı. Daha erken bırakıp yeniden deneyin.') : '',
+      h('ul', { className: 'liste' },
+        satir('serbest düşme', `${sayi(o.dip)} g`, `en çok ${sayi(e.serbest_dusme_g)} g`, o.dip < e.serbest_dusme_g),
+        satir('çarpma', `${sayi(o.tepe)} g`, `en az ${sayi(e.carpma_g)} g`, o.tepe >= e.carpma_g),
+        o.oynama !== null ? satir('sonrasında hareketsizlik', `${sayi(o.oynama)} g`, `en çok ${sayi(e.hareketsizlik_std_g)} g`, o.oynama < e.hareketsizlik_std_g) : '',
+        o.aci !== null ? satir('duruş değişimi', `${Math.round(o.aci)} derece`, `en az ${Math.round(e.durus_acisi)} derece`, o.aci >= e.durus_acisi) : ''),
+      h('small', {}, `Sensör hızı saniyede ${Math.round(o.hiz)} ölçüm.`),
+      !simdiki && yakalayan ? h('button', { onclick: is(async () => { await hassasiyetSec(yakalayan); d.close(); if (sayfa === 'ayarlar') ciz(); }) }, `Hassasiyeti “${SEVIYE[yakalayan].split(':')[0]}” yap`) : '',
+      !simdiki && !yakalayan ? h('p', {}, 'Hiçbir hassasiyet bunu düşme saymıyor. “Yetersiz” yazan satır nedenini gösterir.') : '',
+      h('button', { onclick: basla }, 'Yeniden ölç'),
+      h('details', {}, h('summary', {}, 'Kaydı bilgisayarda incelemek için indir'),
+        h('div', { className: 'yan' }, h('button', { className: 'ikincil', onclick: () => indir('dusme') }, 'Düşme olarak'), h('button', { className: 'ikincil', onclick: () => indir('gunluk') }, 'Günlük hareket olarak'))));
+  };
+  ilk();
+  document.body.append(d);
+  d.showModal();
+}
+
 // --- Geçmiş ---------------------------------------------------------------
 async function gecmis(m) {
   m.replaceChildren(h('h1', {}, 'Geçmiş'), h('p', { className: 'bos' }, 'Yükleniyor…'));
@@ -196,6 +259,12 @@ function ayarlar(m) {
       h('p', {}, 'Yakınlarınıza “test” yazılı bir bildirim gider. Acil durum kaydı oluşmaz.'),
       h('button', { onclick: is(async () => haber(testSonucu((await api('POST', '/test-bildirimi')).ulasan))) }, 'Test bildirimi gönder'),
       h('button', { className: 'ikincil', onclick: is(async () => tatbikatBaslat()) }, 'Tatbikat yap')),
+    h('section', {}, h('h2', {}, 'Düşme algılama'),
+      h('label', { className: 'alan' }, h('span', {}, 'Hassasiyet'),
+        h('select', { onchange: (e) => hassasiyetSec(e.target.value).catch((x) => haber(x.message, true)) },
+          Object.entries(SEVIYE).map(([v, y]) => h('option', { value: v, selected: ben.hassasiyet === v }, y)))),
+      h('p', {}, 'Yüksek seçerseniz yumuşak düşmeler daha çok yakalanır, otururken ya da uzanırken yanlış alarm da artar.'),
+      h('button', { className: 'ikincil', onclick: olcumEkrani }, 'Telefonumda ölçüm yap')),
     h('section', {}, h('h2', {}, 'Ses'),
       h('div', { className: 'ses' }, h('button', { 'aria-label': 'Sesi azalt', onclick: sesDegis(-20) }, '−'), sesYazi, h('button', { 'aria-label': 'Sesi artır', onclick: sesDegis(20) }, '+')),
       sesliYanitVar && anahtar('Sesli yanıt', 'Alarmda “İyiyim” diyerek kapatabilirsiniz. Mikrofon yalnızca alarm sırasında açılır, konuşmanız tarayıcının ses tanıma servisine gidebilir.', depo.al('sesliYanit'), async (a) => {

@@ -22,6 +22,15 @@ AYARLAR = {
 }
 
 
+# Yöneticinin eşiklerine uygulanan çarpanlar. 'dusuk' eşikleri olduğu gibi kullanır.
+# Yüksek hassasiyet yumuşak düşmeleri daha çok yakalar, oturma ve uzanmada daha çok yanlış alarm verir.
+HASSASIYET = {
+    "dusuk": {},
+    "orta": {"serbest_dusme_g": 1.3, "carpma_g": 0.88, "durus_acisi": 0.78, "hareketsizlik_std_g": 1.67},
+    "yuksek": {"serbest_dusme_g": 1.6, "carpma_g": 0.72, "durus_acisi": 0.44, "hareketsizlik_std_g": 2.33},
+}
+
+
 def simdi():
     return int(time.time())
 
@@ -65,6 +74,13 @@ def kur(app):
     Path(app.config["VERITABANI"]).parent.mkdir(parents=True, exist_ok=True)
     db = baglan(app.config["VERITABANI"])
     db.executescript((Path(__file__).parent / "sema.sql").read_text(encoding="utf-8"))
+    # Eski veritabanlarına sonradan eklenen sütun
+    if "hassasiyet" not in {r["name"] for r in db.execute("PRAGMA table_info(Kullanici)")}:
+        try:
+            db.execute("ALTER TABLE Kullanici ADD COLUMN hassasiyet VARCHAR(10) NOT NULL DEFAULT 'orta'")
+        except sqlite3.OperationalError as e:  # başka bir süreç az önce ekledi
+            if "duplicate column" not in str(e):
+                raise
     db.close()
 
     @app.teardown_appcontext
@@ -78,6 +94,13 @@ def ayarlar(db):
     sonuc = {ad: v[0] for ad, v in AYARLAR.items()}
     sonuc.update({r["ad"]: r["deger"] for r in db.execute("SELECT ad, deger FROM Ayar") if r["ad"] in AYARLAR})
     return sonuc
+
+
+def seviye_esikleri(ayar, seviye):
+    """Dört algılama eşiğinin seçilen hassasiyetteki değeri, ayar sınırları içinde."""
+    carpan = HASSASIYET[seviye]
+    return {ad: round(min(AYARLAR[ad][2], max(AYARLAR[ad][1], ayar[ad] * carpan.get(ad, 1))), 3)
+            for ad in ("serbest_dusme_g", "carpma_g", "durus_acisi", "hareketsizlik_std_g")}
 
 
 def hata_yaz(db, kaynak, mesaj):

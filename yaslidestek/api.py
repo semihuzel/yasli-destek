@@ -9,7 +9,7 @@ from flask import Blueprint, abort, current_app, g, jsonify, make_response, requ
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import olaylar, push
-from .db import AYARLAR, al, ayarlar, islem, iso, ozet, simdi
+from .db import AYARLAR, HASSASIYET, al, ayarlar, islem, iso, ozet, seviye_esikleri, simdi
 
 api = Blueprint("api", __name__, url_prefix="/api")
 CEREZ = "oturum"
@@ -164,7 +164,7 @@ def oturum_ac(kullanici_id, kod=200):
 
 def profil(kullanici_id):
     return dict(al().execute(
-        "SELECT kullanici_id, ad, soyad, telefon, eposta, rol, ses_seviyesi, konum_izni, hareketsizlik_dk"
+        "SELECT kullanici_id, ad, soyad, telefon, eposta, rol, ses_seviyesi, konum_izni, hareketsizlik_dk, hassasiyet"
         " FROM Kullanici WHERE kullanici_id=?", (kullanici_id,)).fetchone())
 
 
@@ -239,6 +239,10 @@ def ben_guncelle():
     if "ses_seviyesi" in v: a["ses_seviyesi"] = int(sayi(v["ses_seviyesi"], 20, 100, "Ses"))
     if "konum_izni" in v: a["konum_izni"] = mantik(v["konum_izni"], "Konum izni")
     if "hareketsizlik_dk" in v: a["hareketsizlik_dk"] = int(sayi(v["hareketsizlik_dk"], 0, 720, "Süre"))
+    if "hassasiyet" in v:
+        if v["hassasiyet"] not in HASSASIYET:
+            abort(400, "Hassasiyet geçersiz.")
+        a["hassasiyet"] = v["hassasiyet"]
     with islem(al()):
         guncelle("Kullanici", "kullanici_id=?", (kid,), a)
         if "telefon" in a:  # yakın kendi numarasını değiştirince arama düğmeleri de güncellensin
@@ -436,7 +440,10 @@ def cihaz_durum():
     al().execute("UPDATE Cihaz SET pil_durumu=?, sensor_tamam=?, izliyor=?, son_baglanti=? WHERE cihaz_id=?",
                  (pil, mantik(v.get("sensor_tamam", False), "Sensör"), mantik(v.get("izliyor", False), "Durum"),
                   iso(), g.cihaz["cihaz_id"]))
-    return jsonify(esikler=ayarlar(al()))
+    ayar = ayarlar(al())
+    seviye = al().execute("SELECT hassasiyet FROM Kullanici WHERE kullanici_id=?", (g.kullanici_id,)).fetchone()[0]
+    seviyeler = {s: seviye_esikleri(ayar, s) for s in HASSASIYET}
+    return jsonify(esikler=ayar | seviyeler[seviye], seviyeler=seviyeler)
 
 
 # --- Olaylar --------------------------------------------------------------

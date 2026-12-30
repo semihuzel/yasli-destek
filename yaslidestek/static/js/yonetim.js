@@ -40,7 +40,7 @@ export async function yonetimBaslat(ben) {
               haber(ulasan ? `Test bildirimi ${ulasan} yakına gönderildi.` : 'Bu kişinin bağlı yakını yok.');
             }) }, 'Test gönder'))));
       }))))),
-    h('section', {}, h('h2', {}, 'Teknik ayarlar'), form),
+    h('section', {}, h('h2', {}, 'Teknik ayarlar'), h('p', {}, 'Algılama eşikleri “Düşük” hassasiyet içindir. Orta ve yüksek bunlardan hesaplanır.'), form),
     h('section', {}, h('h2', {}, 'Son olaylar'), olayListesi(olaylar)),
     h('section', {}, h('h2', {}, 'Hata kayıtları'), hatalar.length ? h('ul', { className: 'liste' }, hatalar.map((x) => h('li', {}, h('strong', {}, x.kaynak), h('span', {}, x.mesaj), h('time', {}, tarih(x.zaman))))) : h('p', { className: 'bos' }, 'Kayıtlı hata yok.'))));
 }

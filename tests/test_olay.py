@@ -160,3 +160,33 @@ def test_saklama_suresi(app, cift, saat):
                                {"tur": "olasi_dusme", "enlem": 200, "boylam": 1}])
 def test_gecersiz_olay(cift, v):
     assert cift[0]("POST", "/olaylar", **v)[0] == 400
+
+
+def test_hassasiyet_esikleri_degistirir(cift):
+    yasli, _ = cift
+    cid = yasli("POST", "/cihazlar", cihaz_turu="telefon", seri_no="t1")[1]["cihaz_id"]
+    carpma = {}
+    for s in ("dusuk", "orta", "yuksek"):
+        assert yasli("PATCH", "/ben", hassasiyet=s)[1]["hassasiyet"] == s
+        _, y = yasli("POST", "/cihaz/durum", cihaz_id=cid)
+        carpma[s] = y["esikler"]["carpma_g"]
+        assert y["seviyeler"][s]["carpma_g"] == carpma[s] and y["esikler"]["iptal_suresi_sn"] == 20
+    assert carpma["dusuk"] == 2.5 and carpma["dusuk"] > carpma["orta"] > carpma["yuksek"]
+    assert yasli("PATCH", "/ben", hassasiyet="cok")[0] == 400
+
+
+def test_eski_veritabani_yukseltilir(tmp_path):
+    """Canlıdaki veritabanı veri kaybetmeden yeni sütunu alır."""
+    from pathlib import Path
+    from yaslidestek import create_app
+    yol = str(tmp_path / "eski.db")
+    sema = (Path(db.__file__).parent / "sema.sql").read_text(encoding="utf-8")
+    eski = db.baglan(yol)
+    eski.executescript(sema.replace("  hassasiyet VARCHAR(10) NOT NULL DEFAULT 'orta',\n", ""))
+    eski.execute("INSERT INTO Kullanici (ad, soyad, eposta, parola_hash, rol, riza_zamani, olusturma_tarihi)"
+                 " VALUES ('A','B','a@b.co','x','kullanici','z','z')")
+    eski.close()
+    for _ in range(2):
+        app = create_app(VERITABANI=yol, VAPID_DOSYASI=str(tmp_path / "v.pem"), ARKA_PLAN=False)
+    with app.app_context():
+        assert tuple(db.al().execute("SELECT ad, hassasiyet FROM Kullanici").fetchone()) == ("A", "orta")

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS Kullanici (
   ses_seviyesi INTEGER NOT NULL DEFAULT 80,
   konum_izni BOOLEAN NOT NULL DEFAULT 0,
   hareketsizlik_dk INTEGER NOT NULL DEFAULT 0,
+  hassasiyet VARCHAR(10) NOT NULL DEFAULT 'orta',
   riza_zamani DATETIME NOT NULL,
   olusturma_tarihi DATETIME NOT NULL,
   aktif BOOLEAN NOT NULL DEFAULT 1
